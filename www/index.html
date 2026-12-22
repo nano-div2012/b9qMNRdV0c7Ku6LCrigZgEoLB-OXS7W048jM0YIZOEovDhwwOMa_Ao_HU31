@@ -1,11 +1,1070 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-    <meta http-equiv="Refresh" content="0; url='https://example.com/'" />
-    <script>window.location.replace("https://example.com/");</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ClariCam</title>
+  <style>
+    :root {
+      --bg: #050505;
+      --panel: #141416;
+      --panel-2: #1c1c20;
+      --border: rgba(255, 255, 255, 0.1);
+      --gold: #f5b82e;
+      --gold-soft: rgba(245, 184, 46, 0.16);
+      --text: #ffffff;
+      --muted: #9e9ea6;
+      --danger: #d94336;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      background: #000;
+      overflow: hidden;
+    }
+
+    video, canvas.preview-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #080808;
+    }
+
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      transition: opacity 0.18s ease;
+    }
+
+    /* Top HUD */
+    .top-hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ev-label {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #fff;
+    }
+
+    .ev-label sup {
+      font-size: 9px;
+      margin-right: 1px;
+    }
+
+    .top-bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pill {
+      background: rgba(20, 20, 22, 0.82);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .pill.gold-text {
+      color: var(--gold);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(20, 20, 22, 0.82);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 6px 10px;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn.active {
+      color: var(--gold);
+      background: var(--gold-soft);
+    }
+
+    .badge-box {
+      border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 6px;
+      padding: 2px 5px;
+      font-size: 9px;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-box.active {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .tracking-pill {
+      align-self: center;
+      margin-top: 4px;
+      background: rgba(20, 20, 22, 0.85);
+      border: 1px solid rgba(245, 184, 46, 0.35);
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      display: none;
+    }
+
+    .tracking-pill.show {
+      display: inline-block;
+    }
+
+    /* Frame Overlay */
+    .frame-guide {
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%);
+      width: 56%;
+      height: 44%;
+      border: 1px solid rgba(245, 184, 46, 0.35);
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .frame-guide::before,
+    .frame-guide::after {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: var(--gold);
+      border-style: solid;
+    }
+
+    .frame-guide::before {
+      top: -2px;
+      left: -2px;
+      border-width: 3px 0 0 3px;
+    }
+
+    .frame-guide::after {
+      bottom: -2px;
+      right: -2px;
+      border-width: 0 3px 3px 0;
+    }
+
+    .center-reticle {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .center-reticle::after {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    /* Bottom Controls */
+    .bottom-hud {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 24px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      padding: 0 22px;
+    }
+
+    .shutter-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .side-circle {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(24, 24, 28, 0.85);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .shutter-outer {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .shutter-inner {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: var(--danger);
+      transition: transform 0.12s ease, border-radius 0.15s ease;
+    }
+
+    .shutter-outer.recording .shutter-inner {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+    }
+
+    .mode-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .thumb-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      background: #1b1b1e;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .thumb-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .modes {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    .mode-item {
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 999px;
+    }
+
+    .mode-item.active {
+      color: var(--gold);
+      border: 1px solid rgba(245, 184, 46, 0.45);
+      background: rgba(245, 184, 46, 0.08);
+    }
+
+    /* Bottom Sheet / Modals */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 30;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sheet {
+      width: 100%;
+      max-height: 86%;
+      overflow-y: auto;
+      background: #161618;
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 20px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .sheet-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+
+    .close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #252529;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .option-group {
+      margin-bottom: 18px;
+    }
+
+    .option-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .chip {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      background: #222226;
+      color: #ddd;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      color: var(--gold);
+      background: rgba(245, 184, 46, 0.14);
+      border-color: rgba(245, 184, 46, 0.5);
+    }
+
+    /* Tools Grid */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px 10px;
+    }
+
+    .tool-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .tool-circle {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #212125;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .tool-tile.active .tool-circle {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(245, 184, 46, 0.12);
+    }
+
+    .tool-name {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ccc;
+      text-transform: uppercase;
+    }
+
+    .tool-tile.active .tool-name {
+      color: var(--gold);
+    }
+
+    /* About Card */
+    .about-hero {
+      background: linear-gradient(180deg, rgba(245, 184, 46, 0.14), rgba(20, 20, 22, 0.95));
+      border: 1px solid rgba(245, 184, 46, 0.25);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .about-app-icon {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 12px;
+      border-radius: 18px;
+      background: #1b1b1f;
+      border: 2px solid rgba(245, 184, 46, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .version-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(245, 184, 46, 0.16);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tag-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .mini-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #232328;
+      color: #ddd;
+    }
+
+    .creator-card {
+      background: #1f1f24;
+      border: 1px solid rgba(245, 184, 46, 0.25);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .creator-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .creator-role {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .creator-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    /* Logo ClariCam di paling kanan */
+    .claricam-logo-right {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #121214;
+      border: 1.5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 135px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 24, 28, 0.92);
+      border: 1px solid rgba(245, 184, 46, 0.4);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#ffffff;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif;">
-    Redirecting...
+<body>
+  <div class="app">
+    <div class="flash-overlay" id="flashOverlay"></div>
+    <video id="videoFeed" autoplay playsinline muted></video>
+
+    <!-- Top HUD -->
+    <div class="top-hud">
+      <div class="ev-label" id="evDisplay">EV<sup>0,0</sup></div>
+      <div class="top-bar-row">
+        <button class="pill" id="formatPill" onclick="openSheet('formatSheet')">
+          <span id="resLabel">2K</span><span style="opacity:.6;font-size:9px">RES</span>
+          <span id="fpsLabel">30</span><span style="opacity:.6;font-size:9px">FPS</span>
+        </button>
+
+        <button class="pill gold-text" id="aiBtn" onclick="toggleAI()">AI</button>
+
+        <div class="top-actions">
+          <button class="icon-btn" id="topFlashBtn" onclick="cycleFlash()" title="Flash">⚡</button>
+          <button class="icon-btn" id="topStabBtn" onclick="toggleStab()" title="Stabilisasi">((!))</button>
+          <button class="icon-btn" id="topLutBtn" onclick="cycleLut()" title="LUT">
+            <span class="badge-box" id="lutBadge">LUT</span>
+          </button>
+          <button class="icon-btn" id="topLogBtn" onclick="toggleLog()" title="LOG">
+            <span class="badge-box" id="logBadge">LOG</span>
+          </button>
+          <button class="icon-btn" onclick="openSheet('toolsSheet')" title="Menu">⋮⋮</button>
+        </div>
+      </div>
+      <div class="tracking-pill" id="trackingPill">• TRACKING</div>
+    </div>
+
+    <!-- Frame Guide -->
+    <div class="frame-guide" id="frameGuide">
+      <div class="center-reticle"></div>
+    </div>
+
+    <!-- Bottom HUD -->
+    <div class="bottom-hud">
+      <div class="shutter-row">
+        <button class="side-circle" onclick="toggleSinematic()">f</button>
+        <div class="shutter-outer" id="shutterBtn" onclick="handleShutter()">
+          <div class="shutter-inner"></div>
+        </div>
+        <button class="side-circle" onclick="openSheet('aboutSheet')" title="Tentang">i</button>
+      </div>
+
+      <div class="mode-row">
+        <button class="thumb-btn" onclick="showToast('Galeri tersimpan di perangkat')" title="Galeri">
+          <img id="lastThumb" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Crect width='60' height='60' fill='%23252529'/%3E%3Ccircle cx='30' cy='28' r='11' fill='%23999'/%3E%3Cpath d='M12 52c4-10 32-10 36 0' fill='%23999'/%3E%3C/svg%3E" alt="Preview" />
+        </button>
+
+        <div class="modes">
+          <span class="mode-item" onclick="setMode(this, 'LAMBAT')">LAMBAT</span>
+          <span class="mode-item active" onclick="setMode(this, 'SINEMATIK')">SINEMATIK</span>
+          <span class="mode-item" onclick="setMode(this, 'VIDEO')">VIDEO</span>
+        </div>
+
+        <button class="side-circle" onclick="switchCamera()" title="Ganti Kamera">⟳</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- Sheet 1: FORMAT -->
+    <div class="sheet-backdrop" id="formatSheet" onclick="backdropClose(event, 'formatSheet')">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div class="sheet-header">
+          <span class="sheet-title">FORMAT</span>
+          <button class="close-btn" onclick="closeSheet('formatSheet')">✕</button>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">RESOLUSI</div>
+          <div class="chip-row" id="resChips">
+            <button class="chip" onclick="selectChip('res', '720p', this)">720p</button>
+            <button class="chip" onclick="selectChip('res', 'HD', this)">HD</button>
+            <button class="chip active" onclick="selectChip('res', '2K', this)">2K</button>
+            <button class="chip" onclick="selectChip('res', '4K', this)">4K</button>
+            <button class="chip" onclick="selectChip('res', '8K', this)">8K</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">FRAME RATE</div>
+          <div class="chip-row" id="fpsChips">
+            <button class="chip" onclick="selectChip('fps', '24', this)">24</button>
+            <button class="chip active" onclick="selectChip('fps', '30', this)">30</button>
+            <button class="chip" onclick="selectChip('fps', '60', this)">60</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">OPEN GATE</div>
+          <div class="chip-row">
+            <button class="chip active" onclick="selectChip('ratio', '16:9', this)">• 16:9</button>
+            <button class="chip" onclick="selectChip('ratio', '4:3 FULL', this)">4:3 FULL</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">LUT</div>
+          <div class="chip-row">
+            <button class="chip active" id="lutSelectBtn" onclick="cycleLut()">Clari Log Restore ▾</button>
+            <button class="chip" onclick="showToast('Preset LUT ditambahkan')">+</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">INTENSITAS</div>
+          <div class="chip-row">
+            <button class="chip active" onclick="selectChip('intensity', '25%', this)">• 25%</button>
+            <button class="chip" onclick="selectChip('intensity', '50%', this)">50%</button>
+            <button class="chip" onclick="selectChip('intensity', '75%', this)">75%</button>
+            <button class="chip" onclick="selectChip('intensity', '100%', this)">100%</button>
+          </div>
+        </div>
+
+        <div class="option-group">
+          <div class="option-label">LOG</div>
+          <div class="chip-row">
+            <button class="chip active" id="logOffChip" onclick="setLogMode(false)">Mati</button>
+            <button class="chip" id="logOnChip" onclick="setLogMode(true)">FAKE LOG</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet 2: TOOLS / MENU -->
+    <div class="sheet-backdrop" id="toolsSheet" onclick="backdropClose(event, 'toolsSheet')">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div class="sheet-header">
+          <span class="sheet-title">MENU KAMERA</span>
+          <button class="close-btn" onclick="closeSheet('toolsSheet')">✕</button>
+        </div>
+
+        <div class="tools-grid">
+          <div class="tool-tile" id="tileFlash" onclick="cycleFlash()">
+            <div class="tool-circle">⚡</div>
+            <span class="tool-name">FLASH</span>
+          </div>
+          <div class="tool-tile" id="tileStab" onclick="toggleStab()">
+            <div class="tool-circle">((!))</div>
+            <span class="tool-name">STABILISASI</span>
+          </div>
+          <div class="tool-tile" id="tileRatio" onclick="cycleRatio()">
+            <div class="tool-circle" id="ratioCircleText">9:16</div>
+            <span class="tool-name">RASIO</span>
+          </div>
+          <div class="tool-tile" onclick="closeSheet('toolsSheet'); openSheet('formatSheet')">
+            <div class="tool-circle">2K</div>
+            <span class="tool-name">KUALITAS</span>
+          </div>
+          <div class="tool-tile" onclick="cycleEV()">
+            <div class="tool-circle">±</div>
+            <span class="tool-name">EKSPOSUR</span>
+          </div>
+          <div class="tool-tile active" id="tileGuide" onclick="toggleGuide()">
+            <div class="tool-circle">⊞</div>
+            <span class="tool-name">PANDUAN</span>
+          </div>
+          <div class="tool-tile" onclick="showToast('Alat kalibrasi aktif')">
+            <div class="tool-circle">✎</div>
+            <span class="tool-name">ALAT</span>
+          </div>
+          <div class="tool-tile" onclick="cycleLut()">
+            <div class="tool-circle">◎</div>
+            <span class="tool-name">GLASS</span>
+          </div>
+          <div class="tool-tile active" id="tileCine" onclick="toggleSinematic()">
+            <div class="tool-circle">f</div>
+            <span class="tool-name">SINEMATIK</span>
+          </div>
+          <div class="tool-tile" onclick="showToast('Pengaturan ClariCam disimpan')">
+            <div class="tool-circle">⚙</div>
+            <span class="tool-name">PENGATURAN</span>
+          </div>
+          <div class="tool-tile" onclick="closeSheet('toolsSheet'); openSheet('aboutSheet')">
+            <div class="tool-circle">i</div>
+            <span class="tool-name">TENTANG</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet 3: TENTANG -->
+    <div class="sheet-backdrop" id="aboutSheet" onclick="backdropClose(event, 'aboutSheet')">
+      <div class="sheet" onclick="event.stopPropagation()">
+        <div class="sheet-header">
+          <button class="close-btn" onclick="closeSheet('aboutSheet')">‹</button>
+          <span class="sheet-title">TENTANG</span>
+          <span class="version-pill" style="margin:0">v6.0</span>
+        </div>
+
+        <div class="about-hero">
+          <div class="about-app-icon">
+            <!-- Ikon kamera ClariCam -->
+            <svg width="36" height="36" viewBox="0 0 48 48" fill="none">
+              <rect x="6" y="12" width="36" height="26" rx="7" stroke="#f5b82e" stroke-width="3"/>
+              <circle cx="24" cy="25" r="7.5" stroke="#ffffff" stroke-width="2.6"/>
+              <circle cx="24" cy="25" r="2.8" fill="#f5b82e"/>
+              <circle cx="35" cy="18" r="2" fill="#f5b82e"/>
+            </svg>
+          </div>
+          <div style="font-size:22px;font-weight:800;">ClariCam</div>
+          <div class="version-pill">● Versi 6.0 Alpha</div>
+          <div style="font-size:12px;color:#b5b5be;margin-top:10px;">
+            ClariCam Engine · Precision Frame & Color Profile
+          </div>
+
+          <div class="tag-cloud">
+            <span class="mini-tag">ClariISP Gen-3</span>
+            <span class="mini-tag">XPAN 65:24</span>
+            <span class="mini-tag">Full-Res</span>
+            <span class="mini-tag">Soft Gyro</span>
+            <span class="mini-tag">HDR+ Crisp</span>
+            <span class="mini-tag">Clari Profile</span>
+          </div>
+        </div>
+
+        <!-- Baris pembuat: tulisan "Created by Arkhan" dan logo ClariCam di paling kanan -->
+        <div class="creator-card">
+          <div class="creator-info">
+            <span class="creator-role">CREATOR</span>
+            <span class="creator-name">Created by Arkhan</span>
+          </div>
+
+          <div class="claricam-logo-right" aria-label="Logo ClariCam">
+            <svg width="26" height="26" viewBox="0 0 48 48" fill="none">
+              <rect x="6" y="12" width="36" height="26" rx="7" stroke="#f5b82e" stroke-width="3.2"/>
+              <circle cx="24" cy="25" r="7.5" stroke="#ffffff" stroke-width="2.6"/>
+              <circle cx="24" cy="25" r="2.8" fill="#f5b82e"/>
+              <circle cx="35" cy="18" r="2" fill="#f5b82e"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const videoEl = document.getElementById('videoFeed');
+    let currentStream = null;
+    let facingMode = 'environment';
+    let isRecording = false;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    const state = {
+      evIndex: 2,
+      evs: ['-1,0', '-0,5', '0,0', '+0,5', '+1,0'],
+      res: '2K',
+      fps: '30',
+      ratio: '16:9',
+      lutIndex: 0,
+      luts: ['Clari Log Restore', 'Warm Cinema', 'Crisp Neutral'],
+      intensity: '25%',
+      logOn: false,
+      flashOn: false,
+      stabOn: false,
+      aiTracking: false,
+      guideOn: true,
+      cinematicOn: true
+    };
+
+    const evDisplay = document.getElementById('evDisplay');
+    const resLabel = document.getElementById('resLabel');
+    const fpsLabel = document.getElementById('fpsLabel');
+    const trackingPill = document.getElementById('trackingPill');
+    const frameGuide = document.getElementById('frameGuide');
+    const lutBadge = document.getElementById('lutBadge');
+    const logBadge = document.getElementById('logBadge');
+    const lutSelectBtn = document.getElementById('lutSelectBtn');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    function openSheet(id) {
+      document.getElementById(id).classList.add('open');
+    }
+
+    function closeSheet(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function backdropClose(e, id) {
+      if (e.target.id === id) closeSheet(id);
+    }
+
+    async function startCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(t => t.stop());
+      }
+      try {
+        currentStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode },
+          audio: true
+        });
+        videoEl.srcObject = currentStream;
+      } catch (err) {
+        showToast('Kamera browser belum diizinkan atau tidak tersedia');
+      }
+    }
+
+    function switchCamera() {
+      facingMode = facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+      showToast(facingMode === 'user' ? 'Kamera depan' : 'Kamera belakang');
+    }
+
+    function applyFilterVisuals() {
+      const filters = [];
+      const evVal = parseFloat(state.evs[state.evIndex].replace(',', '.')) || 0;
+      const brightness = 1 + evVal * 0.18;
+      filters.push(`brightness(${brightness.toFixed(2)})`);
+
+      if (state.logOn) {
+        filters.push('contrast(0.75)', 'saturate(0.65)');
+      } else if (state.lutIndex === 1) {
+        filters.push('contrast(1.08)', 'saturate(1.18)', 'sepia(0.14)');
+      } else if (state.lutIndex === 2) {
+        filters.push('contrast(1.12)', 'saturate(1.05)');
+      }
+
+      if (state.stabOn) {
+        filters.push('scale(1.06)');
+      }
+
+      videoEl.style.filter = filters.join(' ');
+    }
+
+    function cycleEV() {
+      state.evIndex = (state.evIndex + 1) % state.evs.length;
+      evDisplay.innerHTML = `EV<sup>${state.evs[state.evIndex]}</sup>`;
+      applyFilterVisuals();
+      showToast(`Eksposur EV ${state.evs[state.evIndex]}`);
+    }
+
+    function toggleAI() {
+      state.aiTracking = !state.aiTracking;
+      trackingPill.classList.toggle('show', state.aiTracking);
+      document.getElementById('aiBtn').classList.toggle('active', state.aiTracking);
+      showToast(state.aiTracking ? 'AI Tracking aktif' : 'AI Tracking mati');
+    }
+
+    function cycleFlash() {
+      state.flashOn = !state.flashOn;
+      document.getElementById('topFlashBtn').classList.toggle('active', state.flashOn);
+      document.getElementById('tileFlash').classList.toggle('active', state.flashOn);
+      showToast(state.flashOn ? 'Flash aktif' : 'Flash mati');
+    }
+
+    function toggleStab() {
+      state.stabOn = !state.stabOn;
+      document.getElementById('topStabBtn').classList.toggle('active', state.stabOn);
+      document.getElementById('tileStab').classList.toggle('active', state.stabOn);
+      applyFilterVisuals();
+      showToast(state.stabOn ? 'Stabilisasi aktif' : 'Stabilisasi mati');
+    }
+
+    function cycleLut() {
+      state.lutIndex = (state.lutIndex + 1) % state.luts.length;
+      const name = state.luts[state.lutIndex];
+      lutBadge.classList.add('active');
+      document.getElementById('topLutBtn').classList.add('active');
+      lutSelectBtn.textContent = `${name} ▾`;
+      applyFilterVisuals();
+      showToast(`LUT: ${name}`);
+    }
+
+    function setLogMode(on) {
+      state.logOn = on;
+      document.getElementById('logOffChip').classList.toggle('active', !on);
+      document.getElementById('logOnChip').classList.toggle('active', on);
+      logBadge.classList.toggle('active', on);
+      document.getElementById('topLogBtn').classList.toggle('active', on);
+      applyFilterVisuals();
+      showToast(on ? 'FAKE LOG aktif' : 'LOG mati');
+    }
+
+    function toggleLog() {
+      setLogMode(!state.logOn);
+    }
+
+    function selectChip(type, value, el) {
+      el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      if (type === 'res') {
+        state.res = value;
+        resLabel.textContent = value;
+      } else if (type === 'fps') {
+        state.fps = value;
+        fpsLabel.textContent = value;
+      } else if (type === 'ratio') {
+        state.ratio = value;
+      } else if (type === 'intensity') {
+        state.intensity = value;
+      }
+      showToast(`${type.toUpperCase()}: ${value}`);
+    }
+
+    function cycleRatio() {
+      const next = state.ratio === '16:9' ? '4:3 FULL' : '16:9';
+      state.ratio = next;
+      document.getElementById('ratioCircleText').textContent = next === '16:9' ? '9:16' : '4:3';
+      showToast(`Rasio: ${next}`);
+    }
+
+    function toggleGuide() {
+      state.guideOn = !state.guideOn;
+      frameGuide.style.display = state.guideOn ? 'flex' : 'none';
+      document.getElementById('tileGuide').classList.toggle('active', state.guideOn);
+    }
+
+    function toggleSinematic() {
+      state.cinematicOn = !state.cinematicOn;
+      document.getElementById('tileCine').classList.toggle('active', state.cinematicOn);
+      showToast(state.cinematicOn ? 'Mode Sinematik aktif' : 'Mode Sinematik mati');
+    }
+
+    function setMode(el, modeName) {
+      document.querySelectorAll('.mode-item').forEach(m => m.classList.remove('active'));
+      el.classList.add('active');
+      showToast(`Mode: ${modeName}`);
+    }
+
+    function triggerFlashEffect() {
+      if (!state.flashOn) return;
+      const overlay = document.getElementById('flashOverlay');
+      overlay.style.opacity = '0.85';
+      setTimeout(() => { overlay.style.opacity = '0'; }, 180);
+    }
+
+    function handleShutter() {
+      const shutterBtn = document.getElementById('shutterBtn');
+      triggerFlashEffect();
+
+      if (!currentStream) {
+        showToast('Foto/rekaman simulasi diambil');
+        return;
+      }
+
+      if (!isRecording) {
+        try {
+          recordedChunks = [];
+          mediaRecorder = new MediaRecorder(currentStream);
+          mediaRecorder.ondataavailable = e => {
+            if (e.data.size > 0) recordedChunks.push(e.data);
+          };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(recordedChunks, { type: 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            document.getElementById('lastThumb').src = url;
+            showToast('Rekaman ClariCam siap');
+          };
+          mediaRecorder.start();
+          isRecording = true;
+          shutterBtn.classList.add('recording');
+          showToast('Merekam...');
+        } catch {
+          showToast('Snapshot diambil');
+        }
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        shutterBtn.classList.remove('recording');
+      }
+    }
+
+    startCamera();
+  </script>
 </body>
 </html>
